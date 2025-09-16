@@ -1,0 +1,37 @@
+import numpy as np
+from scipy.integrate import odeint
+import matplotlib.pyplot as plt
+
+# Load COMSOL data
+z, I_pump = np.loadtxt('pump_intensity.txt', unpack=True)
+
+# Air laser parameters (N2 system)
+tau_C = 40e-9  # Lifetime [s]
+k_q = 3e-17    # Quenching rate [m³/s]
+N_air = 2.5e25 # Air density [m⁻³]
+sigma = 5e-20  # Absorption cross-section [m²]
+
+# Rate equation: dN_C/dt = σI² - N_C/τ - k_q N_C N_air
+def rate_eq(N_C, t, I):
+    excitation = sigma * I**2
+    decay = N_C * (1/tau_C + k_q*N_air)
+    return excitation - decay
+
+# Solve at each spatial point
+N_C = np.zeros_like(z)
+for i, I_val in enumerate(I_pump):
+    t = np.linspace(0, 10e-9, 100)  # 10 ns pulse
+    sol = odeint(rate_eq, 0, t, args=(I_val,))
+    N_C[i] = sol[-1]  # Population at end of pulse
+
+# Calculate gain (σ_em = 3e-20 m²)
+g = 3e-20 * N_C
+
+# Save results
+np.savetxt('gain_profile.txt', np.column_stack((z, g)))
+
+# Plot
+plt.plot(z, g)
+plt.xlabel('Distance (m)')
+plt.ylabel('Gain Coefficient (1/m)')
+plt.savefig('gain_profile.png')
